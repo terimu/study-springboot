@@ -1,0 +1,23 @@
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# Build output
+target/
+build/
+.gradle/
+out/
+
+# Secrets / local config (never commit)
+application-local.yml
+application-local.properties
+application-secret*.yml
+application-secret*.properties
+*.env
+.env*
