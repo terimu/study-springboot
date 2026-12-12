@@ -23,10 +23,6 @@ Spring Boot DevTools, Lombok, Thymeleaf, Spring Data JPA, Spring Web, H2 Databas
 ./mvnw spring-boot:run      # Windows: mvnw.cmd spring-boot:run
 ```
 
-## 배운 점 / 막혔던 점
-
-(직접 작성)
-
 ## 관련 개념 정리
 
 - [Spring Initializr](https://github.com/terimu/study-notes/blob/main/spring-boot/spring-initializr.md)
