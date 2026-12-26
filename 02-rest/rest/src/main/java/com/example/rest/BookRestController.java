@@ -14,7 +14,9 @@ import jakarta.validation.Valid;
 import org.apache.commons.lang3.RandomStringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -23,6 +25,7 @@ import javax.imageio.ImageIO;
 import javax.swing.text.html.Option;
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -40,6 +43,11 @@ public class BookRestController {
     @Autowired
     private BookImageService bookImageService;
 
+    //파일(이미지) 업로드 REST API
+    @Value("${upload.path}")
+    private String uploadPath;
+
+
     // rest api : Get : http://localhost:8081/api/test
     @GetMapping("/test")
     @Tag(name="User API")
@@ -47,6 +55,7 @@ public class BookRestController {
     public String test(){
         return "Hello World"; // ---> 응답 JSON
     }
+
 
     @PostMapping(value="/books", consumes = "application/json", produces="application/json")
     @ResponseStatus(HttpStatus.CREATED) //201
@@ -175,12 +184,9 @@ public class BookRestController {
         }
 
         bookService.delete(book);
+        ImageUtil.deleteFolder(uploadPath, id); // 디렉토리 삭제
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(null);
     }
-
-    //파일(이미지) 업로드 REST API
-    @Value("${upload.path}")
-    private String uploadPath;
 
     @PostMapping(value = "/{book_id}/{type}/upload", consumes = {"multipart/form-data"})
     public ResponseEntity<?> images_upload(
@@ -263,5 +269,74 @@ public class BookRestController {
         response.add(result);
         return ResponseEntity.ok(response);
     }
+
+    // 이미지 뷰어 만들기
+    @GetMapping("/{image_id}/imageSrc")
+    public ResponseEntity<byte[]> getImage(@PathVariable("image_id") Long image_id) throws IOException {
+        Optional<BookImage> optionalBook = bookImageService.findById(image_id);
+        byte[] imageBytes;
+
+        if (optionalBook.isPresent()) {
+            BookImage bookImage = optionalBook.get();
+            Path imagePath = ImageUtil.getFileAsResource(uploadPath, bookImage.getBook().getId(), bookImage.getFileName());
+            imageBytes = Files.readAllBytes(imagePath);
+
+            // Determine the content type based on the file extension
+            String fileName = bookImage.getFileName();
+            String fileExtension = "";
+            int lastDotIndex = fileName.lastIndexOf('.');
+            if (lastDotIndex > 0 && lastDotIndex < fileName.length() - 1) {
+                fileExtension = fileName.substring(lastDotIndex + 1).toLowerCase();
+            }
+
+            MediaType mediaType;
+            switch (fileExtension) {
+                case "png":
+                    mediaType = MediaType.IMAGE_PNG;
+                    break;
+                case "jpg":
+                case "jpeg":
+                    mediaType = MediaType.IMAGE_JPEG;
+                    break;
+                case "gif":
+                    mediaType = MediaType.IMAGE_GIF;
+                    break;
+                default:
+                    mediaType = MediaType.APPLICATION_OCTET_STREAM;
+                    break;
+            }
+
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(mediaType); // Setappropriatecontenttypebasedonimageformat->수정
+            return new ResponseEntity<>(imageBytes, headers, HttpStatus.OK);
+        } else {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(null);
+        }
+    }
+
+    // 이미지 삭제
+    @DeleteMapping(value = "/{image_id}/delete")
+    public ResponseEntity<String> delete_photo(@PathVariable Long image_id) {
+        try {
+            Optional<BookImage> optionalBookImage = bookImageService.findById(image_id);
+            if(optionalBookImage.isPresent()){
+                BookImage bookImage = optionalBookImage.get();
+
+                // 디렉토리에서 이미지 삭제
+                ImageUtil.deleteImage(uploadPath, bookImage.getBook().getId(), bookImage.getFileName());
+
+                // 테이블에서 삭제
+                bookImageService.delete(bookImage);
+
+                return ResponseEntity.status(HttpStatus.ACCEPTED).body(null);
+            }else{
+                return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(null);
+            }
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(null);
+        }
+    }
+
+
 
 }
